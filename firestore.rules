@@ -1,0 +1,274 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. The Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Primitives & Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    
+    // Bootstrapped Admin logic
+    function isAdmin() { 
+      return isSignedIn() && (
+        request.auth.token.email == 'meblazestanely@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+    
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // -------------------------------------------------------------------------
+    // 2. Validation Blueprints (The "Anti-Update-Gap")
+    // -------------------------------------------------------------------------
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+             data.keys().size() >= 4 && data.keys().size() <= 15 &&
+             data.uid == request.auth.uid &&
+             data.email is string && data.email.size() <= 200 &&
+             data.role in ['admin', 'member'] &&
+             data.createdAt == request.time;
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll(['authorId', 'content', 'type', 'createdAt']) &&
+             data.keys().size() >= 4 && data.keys().size() <= 15 &&
+             data.authorId == request.auth.uid &&
+             data.content is string && data.content.size() <= 10000 &&
+             data.type in ['blog', 'post'] &&
+             data.createdAt == request.time;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll(['providerId', 'title', 'description', 'category', 'price', 'status', 'createdAt']) &&
+             data.keys().size() >= 7 && data.keys().size() <= 20 &&
+             data.providerId == request.auth.uid &&
+             data.title is string && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 5000 &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.createdAt == request.time;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['senderId', 'text', 'createdAt']) &&
+             data.keys().size() >= 3 && data.keys().size() <= 6 &&
+             data.senderId == request.auth.uid &&
+             data.text is string && data.text.size() <= 5000 &&
+             data.createdAt == request.time;
+    }
+
+    function isValidSocialConnection(data) {
+      return data.keys().hasAll(['platform', 'accessToken', 'updatedAt']) &&
+             data.keys().size() >= 3 && data.keys().size() <= 10 &&
+             data.platform in ['facebook', 'instagram', 'youtube'] &&
+             data.accessToken is string && data.accessToken.size() <= 2000 &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidKCCC(data) {
+      return data.keys().hasAll(['title', 'description', 'goal', 'raised', 'category', 'creatorId', 'status', 'createdAt']) &&
+             data.creatorId == request.auth.uid &&
+             data.raised >= 0 &&
+             data.createdAt == request.time;
+    }
+
+    function isValidKCXContract(data) {
+      return data.keys().hasAll(['workerId', 'receiverId', 'amount', 'status', 'createdAt']) &&
+             (data.workerId == request.auth.uid || data.receiverId == request.auth.uid) &&
+             data.amount > 0 &&
+             data.status in ['proposed', 'active', 'completed', 'verified', 'disputed'] &&
+             data.createdAt == request.time;
+    }
+
+    function isValidKCXTransaction(data) {
+      return data.keys().hasAll(['fromId', 'toId', 'amount', 'timestamp']) &&
+             (data.fromId == request.auth.uid || data.toId == request.auth.uid) &&
+             data.amount > 0 &&
+             data.timestamp == request.time;
+    }
+
+    function isValidKCXDebt(data) {
+      return data.keys().hasAll(['submitterId', 'creditorName', 'category', 'outstandingBalance', 'status', 'createdAt']) &&
+             data.submitterId == request.auth.uid &&
+             data.outstandingBalance >= 0 &&
+             data.status in ['submitted', 'verified', 'assessed', 'offered', 'agreed', 'resolved', 'rejected'] &&
+             data.createdAt == request.time;
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Collections
+    // -------------------------------------------------------------------------
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isOwner(userId) && isValidUser(incoming()) && 
+                    (incoming().role == 'member' || request.auth.token.email == 'meblazestanely@gmail.com');
+      allow update: if (isOwner(userId) && isValidUser(incoming()) && 
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'coverURL', 'featuredVideoURL', 'bio', 'socialLinks']))
+                    || isAdmin();
+
+      match /socialConnections/{platform} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidSocialConnection(incoming());
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    match /posts/{postId} {
+      allow read: if isSignedIn();
+      allow create: if isVerified() && isValidPost(incoming());
+      allow update: if (isOwner(existing().authorId) && isValidPost(incoming()) && 
+                       incoming().diff(existing()).affectedKeys().hasOnly(['content', 'type', 'updatedAt']))
+                    || (isSignedIn() && incoming().diff(existing()).affectedKeys().hasAny(['likes', 'sharesCount']) && 
+                        incoming().diff(existing()).affectedKeys().hasOnly(['likes', 'sharesCount']));
+      allow delete: if isOwner(existing().authorId) || isAdmin();
+      
+      match /comments/{commentId} {
+        allow read: if isSignedIn();
+        allow create: if isVerified() && isValidMessage(incoming());
+        allow delete: if isOwner(existing().senderId) || isAdmin();
+      }
+    }
+
+    match /services/{serviceId} {
+      allow read: if isSignedIn() && (existing().status == 'approved' || isOwner(existing().providerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.status == 'approved' || resource.data.providerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidService(incoming()) && incoming().status == 'pending';
+      allow update: if isAdmin() || 
+                    (isOwner(existing().providerId) && isValidService(incoming()) && incoming().status == 'pending' && 
+                     incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'price', 'documents']));
+      allow delete: if isOwner(existing().providerId) || isAdmin();
+
+      match /reviews/{reviewId} {
+        allow read: if isSignedIn();
+        allow create: if isVerified() && isValidMessage(incoming());
+      }
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isOwner(existing().clientId) || isOwner(existing().providerId) || isAdmin();
+      allow list: if isSignedIn() && (resource.data.clientId == request.auth.uid || resource.data.providerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && incoming().clientId == request.auth.uid;
+      allow update: if isAdmin() || (isOwner(existing().providerId) && incoming().diff(existing()).affectedKeys().hasOnly(['status']));
+    }
+
+    match /events/{eventId} {
+      allow read: if isSignedIn();
+      allow create: if isVerified() && incoming().creatorId == request.auth.uid;
+      allow update: if isOwner(existing().creatorId) || isAdmin();
+      allow delete: if isOwner(existing().creatorId) || isAdmin();
+    }
+
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && request.auth.uid in existing().participants;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow create: if isVerified() && request.auth.uid in incoming().participants;
+      allow update: if isSignedIn() && request.auth.uid in existing().participants;
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow create: if isVerified() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants && isValidMessage(incoming());
+      }
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isOwner(existing().recipientId);
+      allow list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+      allow update: if isOwner(existing().recipientId) && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow create: if isAdmin();
+    }
+
+    match /kccc/{purposeId} {
+      allow read: if isSignedIn();
+      allow create: if isVerified() && isValidKCCC(incoming()) && incoming().raised == 0;
+      allow update: if (isOwner(existing().creatorId) && isValidKCCC(incoming()) && 
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'status']))
+                    || (isSignedIn() && incoming().diff(existing()).affectedKeys().hasOnly(['raised']) && incoming().raised >= existing().raised);
+      allow delete: if isAdmin();
+
+      match /contributions/{contribId} {
+        allow read: if isSignedIn();
+        allow create: if isVerified() && incoming().contributorId == request.auth.uid;
+      }
+    }
+
+    match /kcx_contracts/{contractId} {
+      allow read: if isSignedIn() && (request.auth.uid == resource.data.workerId || request.auth.uid == resource.data.receiverId || isAdmin());
+      allow list: if isSignedIn() && (resource.data.workerId == request.auth.uid || resource.data.receiverId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidKCXContract(incoming());
+      allow update: if isSignedIn() && isValidKCXContract(incoming()) && (
+        (isOwner(existing().workerId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'proofOfWork', 'updatedAt'])) ||
+        (isOwner(existing().receiverId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        isAdmin()
+      );
+    }
+
+    match /kcx_transactions/{txId} {
+      allow read: if isSignedIn() && (request.auth.uid == resource.data.fromId || request.auth.uid == resource.data.toId || isAdmin());
+      allow list: if isSignedIn() && (resource.data.fromId == request.auth.uid || resource.data.toId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidKCXTransaction(incoming());
+    }
+
+    match /kcx_requests/{requestId} {
+      allow read: if isSignedIn();
+      allow create: if isVerified() && incoming().creatorId == request.auth.uid;
+      allow update: if isSignedIn() && (isOwner(resource.data.creatorId) || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /kcx_cases/{caseId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin();
+      allow update: if isSignedIn() && (request.auth.uid in resource.data.assignedTo || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /kcx_debts/{debtId} {
+      allow get: if isSignedIn() && (isOwner(resource.data.submitterId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.submitterId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidKCXDebt(incoming());
+      allow update: if (isAdmin() || (isOwner(existing().submitterId) && incoming().status == 'submitted')) && isValidKCXDebt(incoming());
+      allow delete: if isAdmin();
+    }
+
+    function isValidKCXAsset(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'category', 'status', 'createdAt']) &&
+             data.ownerId == request.auth.uid &&
+             data.status in ['pending', 'verified', 'missing', 'transferred'] &&
+             data.createdAt == request.time;
+    }
+
+    match /kcx_assets/{assetId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidKCXAsset(incoming());
+      allow update: if (isOwner(existing().ownerId) || isAdmin()) && isValidKCXAsset(incoming());
+      allow delete: if isAdmin();
+    }
+
+    function isValidKCXOrganization(data) {
+      return data.keys().hasAll(['creatorId', 'name', 'type', 'status', 'createdAt']) &&
+             data.creatorId == request.auth.uid &&
+             data.status in ['pending', 'verified', 'active', 'defunct'] &&
+             data.createdAt == request.time;
+    }
+
+    match /kcx_organizations/{orgId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidKCXOrganization(incoming());
+      allow update: if (isOwner(existing().creatorId) || isAdmin()) && isValidKCXOrganization(incoming());
+      allow delete: if isAdmin();
+    }
+  }
+}

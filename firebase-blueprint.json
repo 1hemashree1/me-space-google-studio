@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "coverURL": { "type": "string" },
+        "featuredVideoURL": { "type": "string" },
+        "bio": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "member"] },
+        "socialLinks": {
+          "type": "object",
+          "properties": {
+            "facebook": { "type": "string" },
+            "instagram": { "type": "string" },
+            "youtube": { "type": "string" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Social posts and blogs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "content": { "type": "string" },
+        "type": { "type": "string", "enum": ["blog", "post"] },
+        "likes": { "type": "array", "items": { "type": "string" } },
+        "sharesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "content", "type"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Marketplace service offerings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "providerId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "price": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "rating": { "type": "number" },
+        "reviewsCount": { "type": "number" },
+        "documents": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["providerId", "title", "description", "category", "price", "status"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Service appointments",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "clientId": { "type": "string" },
+        "providerId": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clientId", "providerId", "serviceId", "date", "status"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "Community events and meetings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "type": { "type": "string", "enum": ["meeting", "social"] },
+        "meetingUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "title", "date"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "Direct message or group conversation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "lastMessage": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participants"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Individual message in a chat",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "senderId": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "text", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notifications",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "read": { "type": "boolean" },
+        "link": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "title", "body", "read", "createdAt"]
+    },
+    "SocialConnection": {
+      "title": "SocialConnection",
+      "description": "Connected social media account tokens and metadata",
+      "type": "object",
+      "properties": {
+        "platform": { "type": "string", "enum": ["facebook", "instagram", "youtube"] },
+        "accessToken": { "type": "string" },
+        "refreshToken": { "type": "string" },
+        "expiresAt": { "type": "number" },
+        "profileName": { "type": "string" },
+        "profileId": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platform", "accessToken", "updatedAt"]
+    },
+    "KCCC": {
+      "title": "KCCC",
+      "description": "Kindness Credits Community Contribution Purpose",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "goal": { "type": "number" },
+        "raised": { "type": "number" },
+        "category": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "KCXContract": {
+      "title": "KCXContract",
+      "description": "A peer-to-peer work agreement",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "workType": { "type": "string" },
+        "description": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["proposed", "active", "completed", "verified", "disputed"] },
+        "proofOfWork": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "KCXTransaction": {
+      "title": "KCXTransaction",
+      "description": "Ledger entry for KC credits",
+      "type": "object",
+      "properties": {
+        "fromId": { "type": "string" },
+        "toId": { "type": "string" },
+        "amount": { "type": "number" },
+        "contractId": { "type": "string" },
+        "type": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "KCXRequest": {
+      "title": "KCXRequest",
+      "description": "Community complaint or protection request",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "location": { "type": "string" },
+        "urgency": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["open", "assigned", "resolved", "closed"] },
+        "proofUrls": { "items": { "type": "string" }, "type": "array" },
+        "witnesses": { "type": "string" },
+        "requestedRemedy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "KCXCase": {
+      "title": "KCXCase",
+      "description": "MOR remedy or PPP protection case",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string" },
+        "assignedTo": { "type": "array", "items": { "type": "string" } },
+        "type": { "type": "string", "enum": ["PPP", "MOR"] },
+        "status": { "type": "string" },
+        "updates": { "type": "array", "items": { "type": "object" } },
+        "resolution": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "KCXDebt": {
+      "title": "KCXDebt",
+      "description": "A community-supported debt or liability for restructuring",
+      "type": "object",
+      "properties": {
+        "submitterId": { "type": "string" },
+        "kcxId": { "type": "string" },
+        "creditorName": { "type": "string" },
+        "category": { "type": "string" },
+        "originalAmount": { "type": "number" },
+        "outstandingBalance": { "type": "number" },
+        "monthlyPayment": { "type": "number" },
+        "dueDate": { "type": "string" },
+        "interestRate": { "type": "number" },
+        "penalties": { "type": "number" },
+        "hardshipExplanation": { "type": "string" },
+        "collateral": { "type": "string" },
+        "proofUrls": { "type": "array", "items": { "type": "string" } },
+        "urgency": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["submitted", "verified", "assessed", "offered", "agreed", "resolved", "rejected"] },
+        "resolutionOption": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["submitterId", "creditorName", "category", "outstandingBalance", "status"]
+    },
+    "KCXAsset": {
+      "title": "KCXAsset",
+      "description": "A registered community asset (property, vehicle, etc.)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "kcxId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "value": { "type": "number" },
+        "acquisitionDate": { "type": "string" },
+        "location": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "verified", "missing", "transferred"] },
+        "documents": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "status"]
+    },
+    "KCXOrganization": {
+      "title": "KCXOrganization",
+      "description": "A registered organization or institution",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "description": { "type": "string" },
+        "location": { "type": "string" },
+        "website": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "verified", "active", "defunct"] },
+        "members": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "name", "type", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "User profiles" },
+    "/users/{userId}/socialConnections/{platform}": { "schema": "SocialConnection", "description": "User's connected social media accounts" },
+    "/posts/{postId}": { "schema": "Post", "description": "Social posts" },
+    "/posts/{postId}/comments/{commentId}": { "schema": { "$ref": "#/entities/Message" }, "description": "Comments on posts" },
+    "/services/{serviceId}": { "schema": "Service", "description": "Service marketplace listings" },
+    "/services/{serviceId}/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Message" }, "description": "Reviews for services" },
+    "/bookings/{bookingId}": { "schema": "Booking", "description": "Service appointments" },
+    "/events/{eventId}": { "schema": "Event", "description": "Community events" },
+    "/chats/{chatId}": { "schema": "Chat", "description": "Conversation meta" },
+    "/chats/{chatId}/messages/{messageId}": { "schema": "Message", "description": "Messages in chats" },
+    "/notifications/{notificationId}": { "schema": "Notification", "description": "User alerts" },
+    "/kccc/{purposeId}": { "schema": "KCCC", "description": "Kindness Credits Community Contribution purposes" },
+    "/kccc/{purposeId}/contributions/{contribId}": { "schema": "KCXTransaction", "description": "Contributions to a purpose" },
+    "/kcx_contracts/{contractId}": { "schema": "KCXContract", "description": "Peer-to-peer work contracts" },
+    "/kcx_transactions/{txId}": { "schema": "KCXTransaction", "description": "Global ledger of KC credits" },
+    "/kcx_requests/{requestId}": { "schema": "KCXRequest", "description": "Community protection and remedy requests" },
+    "/kcx_cases/{caseId}": { "schema": "KCXCase", "description": "Assigned PPP/MOR cases" },
+    "/kcx_debts/{debtId}": { "schema": "KCXDebt", "description": "Community debt restructuring requests" },
+    "/kcx_assets/{assetId}": { "schema": "KCXAsset", "description": "Registered community assets" },
+    "/kcx_organizations/{orgId}": { "schema": "KCXOrganization", "description": "Registered organizations" }
+  }
+}

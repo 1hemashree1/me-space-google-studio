@@ -1,0 +1,13 @@
+{
+  "name": "Remix: ME SPACE",
+  "description": "A premium community platform for creators featuring social feeds, service marketplaces, real-time messaging, and interactive profiles.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "social",
+    "marketplace",
+    "real-time-communication"
+  ]
+}
